@@ -5,6 +5,7 @@ import { useI18n, useLabel } from "./i18n";
 import Audit from "./pages/Audit";
 import Dashboard from "./pages/Dashboard";
 import Library from "./pages/Library";
+import Productivity from "./pages/Productivity";
 import References from "./pages/References";
 import Vendors from "./pages/Vendors";
 import SettingsPage from "./pages/Settings";
@@ -68,6 +69,7 @@ export default function App() {
           <NavLink to="/" end>{L("لوحة المتابعة", "Dashboard")}</NavLink>
           <NavLink to="/vendors">{L("سجل الموردين المعتمدين", "Approved vendors")}</NavLink>
           <NavLink to="/references">{L("المرجعية السعرية", "Pricing references")}</NavLink>
+          <NavLink to="/productivity">{L("معدلات الإنتاجية والأطقم", "Productivity & crews")}</NavLink>
           <NavLink to="/library">{L("مكتبة الأسعار والقوالب", "Price library & templates")}</NavLink>
           {can("audit.view") && <NavLink to="/audit">{L("سجل التعديلات", "Audit log")}</NavLink>}
           <NavLink to="/settings">{L("الإعدادات والمستخدمون", "Settings & users")}</NavLink>
@@ -86,6 +88,7 @@ export default function App() {
             <Route path="/tenders/:id/*" element={<TenderPage />} />
             <Route path="/library" element={<Library />} />
             <Route path="/vendors" element={<Vendors />} />
+            <Route path="/productivity" element={<Productivity />} />
             <Route path="/references" element={<References />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/audit" element={<Audit />} />

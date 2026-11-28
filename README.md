@@ -58,6 +58,7 @@ Tests (all 20 steps through the API, permissions, the pricing engine, price refe
 | 6 Site visit | Checklist by project type, photos with location, and issues turned into risks or overhead items |
 | 7–8 BOQ | Import of the owner's Excel BOQ (header detection, merged cells, multi-row descriptions, sections, Arabic-Indic digits). Take-off check, automatic cost coding with approval, **Supply / Apply / Supply+Apply scope**, and packages (self-performed or subcontracted) |
 | 9 RFQ | RFQ Excel file per package that is read back exactly. AI reading of PDF and e-mail quotes. Levelled comparison sheet (VAT, transport, discount, scope adjustment, currency). **Technical vs financial evaluation.** Lead-time, validity and unapproved-vendor warnings |
+| 10 Rate build-up (crews) | **Productivity and crews library:** imports productivity-rate workbooks such as AMSC / Turner, in `.xls` (including files locked with Excel's default protection) or `.xlsx`. The platform reads sections, sub-activities (Casting, Formworks, Rebars, Deshuttering) and subtotal rows, and merges activities repeated across sheets. You set a day rate once for each trade and piece of equipment. To cost an item, the platform suggests the closest activity, using an Arabic–English glossary so Arabic BOQ items match English norms. It calculates crew-days per unit = crew size × quantity factor ÷ daily output; the quantity factor (m² of formwork or kg of rebar per m³) comes from the source quantities and can be edited. A pre-approval check flags any line with no price. |
 | 10 Rate build-up | Material, labour (productivity), equipment and subcontract lines, each tagged Supply or Apply. Price-source order: **quotation → library → previous project**. Templates, including priced ones |
 | 11–14 | Schedule phases or S-curve, site overheads templates by project type, contingency from the risk register, material escalation and FX buffer, **price-adjustment clause**, finance cost from the cash flow, head-office overheads, bonds, insurance and taxes from Settings |
 | 15–16 | Markup what-if scenarios (management only), proportional spreading with manual overrides, and a visible rounding difference |
@@ -98,6 +99,7 @@ Tests (all 20 steps through the API, permissions, the pricing engine, price refe
 - **Cost index.** The demo index values are illustrative only. Replace them with the CAPMAS bulletin or another index you rely on.
 - **Starting prices.** The resource library, overhead templates and default ratios are starting values. Review them with the pricing team.
 - **AI data use.** Confirm in writing that the AI provider does not train on company data (spec rule 8).
+- **Build-up coefficient precision.** Build-up line coefficients are now stored to 10 decimal places, because crew-day coefficients can be very small. A database created by an earlier version needs this column migrated, or should be recreated.
 - **Database migrations.** Data-model changes after go-live need a migration tool (Alembic). The current setup creates the tables automatically.
 
 ## Next releases (per the spec and the research)

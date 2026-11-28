@@ -12,6 +12,77 @@ function lineCost(l: any, fx: Record<string, number>, base: string) {
   return Number(l.coefficient || 0) * Number(l.unit_price || 0) * (1 + Number(l.waste_pct || 0) / 100) * f;
 }
 
+/** Price source 4: crew productivity norms — crew-days per unit from the productivity library. */
+function CrewSource({ item, est, onAdded, dirty, hasCrew }: { item: any; est: any; onAdded: () => void; dirty: boolean; hasCrew: boolean }) {
+  const { L, lang } = useI18n();
+  const fmt = useFmt();
+  const { run, busy } = useAction();
+  const [q, setQ] = useState("");
+  const [data, setData] = useState<any>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [factors, setFactors] = useState<Record<string, number>>({});
+  const [preview, setPreview] = useState<any>(null);
+  const load = (query = q) => run(async () => {
+    const d = await api.get(`/estimates/${est.id}/items/${item.id}/productivity${query ? `?q=${encodeURIComponent(query)}` : ""}`);
+    setData(d); setOpen(null); setPreview(null);
+  });
+  const pick = (g: any) => {
+    const f = Object.fromEntries(g.records.map((r: any) => [String(r.id), r.default_factor]));
+    setOpen(g.group_key); setFactors(f); calc(f);
+  };
+  const calc = (f: Record<string, number>) => run(async () => setPreview(await api.post(`/estimates/${est.id}/items/${item.id}/from-productivity`, { factors: f, dry_run: true })));
+  const add = () => run(async () => { await api.post(`/estimates/${est.id}/items/${item.id}/from-productivity`, { factors }); onAdded(); setOpen(null); setPreview(null); },
+    L("أُضيف الطاقم إلى تحليل البند", "Crew added to the build-up"));
+  return (
+    <Card title={L("4) تحليل بالطاقم من معدلات الإنتاجية", "4) Crew build-up from productivity norms")} actions={
+      <div className="row gap"><input placeholder={L("بحث بنشاط آخر", "Search another activity")} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} />
+        <button className="sm" disabled={busy} onClick={() => load()}>{data ? L("بحث", "Search") : L("اقتراح طاقم لهذا البند", "Suggest a crew")}</button></div>}>
+      {!data ? <p className="muted small">{L("يقترح أقرب نشاط من مكتبة معدلات الإنتاجية ويحسب أيام العمالة والمعدات لكل وحدة.", "Suggests the closest activity from the productivity library and computes labour and equipment days per unit.")}</p>
+        : data.empty_library ? <Empty>{L("مكتبة الإنتاجية فارغة — استوردها من صفحة «معدلات الإنتاجية والأطقم»", "The productivity library is empty — import it from “Productivity & crews”")}</Empty>
+        : !data.groups.length ? <Empty>{L("لا نشاط مشابه", "No similar activity")}</Empty> : (
+        <div className="stack" style={{ gap: 8 }}>
+          {data.groups.map((g: any) => (
+            <div key={g.group_key} style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 10 }}>
+              <div className="row gap wrap between">
+                <div><b>{g.activity}</b> <span className="muted small">{g.code} · {g.section} · {g.library}</span>
+                  <div className="small muted">{g.records.map((r: any) => `${r.sub_activity || r.unit}: ${fmt.n(r.output_per_day, r.output_per_day < 10 ? 2 : 0)} ${r.unit}/${L("يوم", "day")}`).join(" · ")}</div></div>
+                <div className="row gap"><span className="small">≈ {fmt.n(g.preview_unit_cost)} / {item.unit}</span>
+                  {g.missing_rates.length > 0 && <Badge tone="warn">{L("يوميات ناقصة", "day rates missing")}</Badge>}
+                  <button className="sm" onClick={() => pick(g)}>{L("اختيار", "Choose")}</button></div>
+              </div>
+              {open === g.group_key && (
+                <div style={{ marginTop: 10 }}>
+                  <table>
+                    <thead><tr><th>{L("النشاط", "Activity")}</th><th>{L("الطاقم", "Crew")}</th><th className="n">{L("الإنتاج/يوم", "Output/day")}</th>
+                      <th className="n" title={L("كمية النشاط لكل وحدة من البند — محسوبة من كميات المصدر", "Activity quantity per BOQ unit — derived from the source quantities")}>{L("الكمية لكل", "Qty per")} {item.unit}</th></tr></thead>
+                    <tbody>{g.records.map((r: any) => (
+                      <tr key={r.id}><td>{r.sub_activity || r.activity} <span className="muted small">({r.unit})</span></td>
+                        <td className="small">{lang === "ar" ? r.crew_text : r.crew_text_en}{r.equipment_text && <div className="muted">{lang === "ar" ? r.equipment_text : r.equipment_text_en}</div>}</td>
+                        <td className="n">{fmt.n(r.output_per_day, 2)}</td>
+                        <td className="n"><input className="num sm" type="number" step="any" value={factors[String(r.id)] ?? 0}
+                          onChange={(e) => setFactors({ ...factors, [String(r.id)]: Number(e.target.value) })} onBlur={() => calc(factors)} /></td></tr>))}</tbody>
+                  </table>
+                  {preview && <>
+                    <table style={{ marginTop: 8 }}><tbody>{preview.lines.map((l: any, i: number) => (
+                      <tr key={i}><td>{l.description}</td><td className="n">{l.coefficient.toFixed(4)} {L("يوم", "day")}</td><td className="n">× {fmt.n(l.unit_price)}</td>
+                        <td className="n">{fmt.n(l.coefficient * l.unit_price)}</td></tr>))}
+                      <tr className="tot"><td colSpan={3}>{L("تكلفة العمالة والمعدات لكل", "Labour & equipment per")} {item.unit}</td><td className="n">{fmt.n(preview.unit_cost)}</td></tr></tbody></table>
+                    {preview.missing_rates.length > 0 && <p className="alert">{L("بدون سعر يومية:", "No day rate:")} {preview.missing_rates.join("، ")}</p>}
+                  </>}
+                  {hasCrew && <p className="alert" style={{ marginTop: 8 }}>{L("البند به أسطر عمالة أو معدات بالفعل — احذفها إذا كان هذا الطاقم سيحل محلها، حتى لا تُحسب العمالة مرتين.", "This item already has labour or equipment lines — delete them if this crew replaces them, so labour is not counted twice.")}</p>}
+                  <div className="row gap" style={{ marginTop: 8 }}>
+                    <button className="primary" disabled={busy || dirty} onClick={add}>{L("إضافة الطاقم للتحليل", "Add crew to build-up")}</button>
+                    {dirty && <span className="muted small">{L("احفظ التعديلات أولًا", "Save your edits first")}</span>}
+                  </div>
+                </div>
+              )}
+            </div>))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function Editor({ item, est, onSaved }: { item: any; est: any; onSaved: () => void }) {
   const { tender } = useTender();
   const { L } = useI18n();
@@ -19,7 +90,8 @@ function Editor({ item, est, onSaved }: { item: any; est: any; onSaved: () => vo
   const fmt = useFmt();
   const can = useCan();
   const { run, busy } = useAction();
-  const [all] = useLoad<any[]>(`/estimates/${est.id}/lines`, [item.id]);
+  const [all, reloadLines] = useLoad<any[]>(`/estimates/${est.id}/lines`, [item.id]);
+  const serverAdded = () => { reloadLines(); onSaved(); };
   const [src, reloadSrc] = useLoad<any>(`/estimates/${est.id}/items/${item.id}/sources`);
   const [lines, setLines] = useState<any[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -74,6 +146,7 @@ function Editor({ item, est, onSaved }: { item: any; est: any; onSaved: () => vo
         )}
         {dirty && <p className="alert" style={{ marginTop: 8 }}>{L("تعديلات غير محفوظة", "Unsaved changes")}</p>}
       </Card>
+      {!locked && <CrewSource item={item} est={est} onAdded={serverAdded} dirty={dirty} hasCrew={lines.some((l) => l.kind === "labor" || l.kind === "equipment")} />}
       {src && !locked && (
         <Card title={L("مصادر السعر بالترتيب: عرض مورد ← مكتبة الأسعار ← أقرب مشروع سابق", "Price sources in order: supplier quote → price library → nearest past project")}>
           <div className="grid2">
@@ -103,10 +176,10 @@ function Editor({ item, est, onSaved }: { item: any; est: any; onSaved: () => vo
                   <tr key={h.item_id} className="ai-row"><td className="small">{h.tender_code} / {h.item_ref} <Badge k={h.outcome} /><div className="desc">{h.description.slice(0, 80)}</div></td>
                     <td className="n">{h.direct_rate ? <>{fmt.n(h.adj_direct_rate)} <span className="small muted">{L("مباشر", "direct")}</span></> : h.final_rate ? <>{fmt.n(h.adj_final_rate)} <span className="small muted">{L("نهائي", "final")}</span></> : "—"}
                       <div className="small muted">{fmt.d(h.date)}{h.index_factor ? ` · ${L("معدل بالمؤشر", "index-adj.")} ×${h.index_factor.toFixed(2)}` : ""}</div></td><td><AIBadge conf={h.score} /></td>
-                    <td><button className="sm ai-btn" onClick={() => run(async () => { await api.post(`/estimates/${est.id}/items/${item.id}/from-history`, { history_item_id: h.item_id, score: h.score }); onSaved(); reloadSrc(); })}>{h.reference_import ? L("استخدام السعر", "Use rate") : L("نسخ التحليل", "Copy build-up")}</button></td></tr>))}</tbody></table>
+                    <td><button className="sm ai-btn" onClick={() => run(async () => { await api.post(`/estimates/${est.id}/items/${item.id}/from-history`, { history_item_id: h.item_id, score: h.score }); serverAdded(); reloadSrc(); })}>{h.reference_import ? L("استخدام السعر", "Use rate") : L("نسخ التحليل", "Copy build-up")}</button></td></tr>))}</tbody></table>
               )}
               {src.templates.length > 0 && <><h4 style={{ marginTop: 12 }}>{L("قوالب التحليل", "Build-up templates")}</h4>
-                {src.templates.map((t: any) => <button key={t.id} className="sm" style={{ margin: 3 }} onClick={() => run(async () => { await api.post(`/estimates/${est.id}/apply-template`, { template_id: t.id, item_ids: [item.id] }); onSaved(); })}>{t.name}</button>)}</>}
+                {src.templates.map((t: any) => <button key={t.id} className="sm" style={{ margin: 3 }} onClick={() => run(async () => { await api.post(`/estimates/${est.id}/apply-template`, { template_id: t.id, item_ids: [item.id] }); serverAdded(); })}>{t.name}</button>)}</>}
             </div>
           </div>
         </Card>

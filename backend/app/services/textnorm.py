@@ -74,3 +74,59 @@ class TfIdfIndex:
                 scored.append((s, key))
         scored.sort(key=lambda x: -x[0])
         return scored[:k]
+
+
+# Arabic ↔ English construction glossary — lets an Arabic BOQ item find English norms (and the reverse).
+GLOSSARY = [
+    (["خرسانه مسلحه", "مسلحه"], ["rcc", "reinforced concrete"]),
+    (["خرسانه عاديه", "عاديه"], ["pcc", "plain concrete", "blinding"]),
+    (["خرسانه"], ["concrete", "casting"]),
+    (["اسقف", "سقف", "بلاطات", "بلاطه"], ["slab", "roof slab"]),
+    (["كمرات", "كمره", "ميد", "سملات"], ["beam", "beams", "tie-beam"]),
+    (["اعمده", "عمود"], ["column", "columns"]),
+    (["حوائط خرسانيه", "حوائط ساند"], ["wall", "retaining wall"]),
+    (["قواعد", "اساسات", "لبشه"], ["footing", "footings", "foundation", "raft"]),
+    (["شدات", "شده", "فرم"], ["formwork", "shuttering", "formworks"]),
+    (["فك الشدات"], ["deshuttering"]),
+    (["حديد تسليح", "حديد"], ["rebar", "rebars", "reinforcement", "steel"]),
+    (["حفر"], ["excavation"]),
+    (["ردم", "احلال"], ["backfill", "compaction", "filling"]),
+    (["نقل المخلفات", "مخلفات"], ["disposal"]),
+    (["تسويه", "تمهيد", "تطهير الموقع"], ["site clearing", "formation level", "grading"]),
+    (["مباني", "طوب", "بلوك"], ["blockwork", "masonry", "block", "brick"]),
+    (["بياض", "محاره", "لياسه"], ["plaster", "plastering", "render"]),
+    (["دهان", "دهانات", "بلاستيك"], ["paint", "painting", "emulsion"]),
+    (["سيراميك"], ["ceramic", "tiles", "tiling"]),
+    (["بورسلين"], ["porcelain", "tiles"]),
+    (["رخام"], ["marble"]),
+    (["جرانيت"], ["granite"]),
+    (["ارضيات", "تبليط"], ["flooring", "floor", "tiles"]),
+    (["تكسيات", "تجليد"], ["cladding", "wall tiles"]),
+    (["عزل رطوبه", "عزل مائي", "عزل"], ["waterproofing", "membrane", "insulation"]),
+    (["عزل حراري"], ["thermal insulation"]),
+    (["لياسه حمايه", "طبقه حمايه", "سكريد"], ["screed", "protection screed"]),
+    (["جبس", "جبسوم", "اسقف معلقه"], ["gypsum", "false ceiling", "ceiling"]),
+    (["الوميتال", "الومنيوم", "شبابيك"], ["aluminium", "aluminum", "windows"]),
+    (["ابواب", "باب"], ["door", "doors"]),
+    (["نجاره"], ["joinery", "carpentry"]),
+    (["مقاومه النمل الابيض", "نمل ابيض"], ["anti-termite"]),
+    (["بردوره", "بردورات", "رصيف", "انترلوك"], ["curb", "kerb", "sidewalk", "interlock"]),
+    (["اسفلت"], ["asphalt"]),
+    (["مواسير"], ["pipes", "piping"]),
+    (["كابلات", "كابل"], ["cables", "cable"]),
+    (["درج", "سلالم"], ["stair", "stairs"]),
+    (["مدخنه", "بلاط سطح"], ["roof"]),
+]
+_GLOSS = [([normalize(a) for a in ar], [e.lower() for e in en]) for ar, en in GLOSSARY]
+
+
+def expand_bilingual(text: str) -> str:
+    """Append the other-language equivalents of construction terms found in the text."""
+    n = normalize(text)
+    extra: list[str] = []
+    for ar, en in _GLOSS:
+        if any(a in n for a in ar):
+            extra += en
+        if any(re.search(rf"\b{re.escape(e)}\b", n) for e in en):
+            extra += ar
+    return f"{text} {' '.join(extra)}" if extra else text

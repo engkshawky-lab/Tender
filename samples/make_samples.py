@@ -166,7 +166,49 @@ def price_list():
     wb.save(HERE / "reference_price_list.xlsx")
 
 
+def productivity_rates():
+    """Synthetic crew-productivity workbook in the AMSC / Turner layout (two stacked header rows, sections,
+    sub-activities, subtotal rows, a duplicated project sheet). Values are illustrative."""
+    wb = Workbook()
+    head1 = ["Item", "Activity", "Activity", "SUB", "Unit", "QTY ", "Prod. Rate ", "Days ", "Tot. Man ", "Crew Desc.",
+             "Tot. M-days", "OD (O)", "Manpower/day", "MAN-DAYS"] + [None] * 9 + ["Tot. Eqmt (X)", "Eqmt Desc.", "Tot. E-days (Z)"]
+    head2 = [None, "ID", "Description", "ACTIVITY ", None, None, "(unit/day)"]
+    rows = [
+        ("SITEWORKS",),
+        ("P-0000", "Site Clearing", None, "M2", 1500, 4200, 2, "1 Operator    1 Helper", 1, "1 Dozer"),
+        ("SUBSTRUCTURE",),
+        ("P-0040", "Anti-Termite Applications (Under PCC Footings)", None, "M2", 600, 202.5, 1, "2 Technican", None, None),
+        ("P-0090", "Shutters + 50mm Thk. PCC Under Footings", None, "M2", 1000, 270, 11, "1 Mason     10 Helper", None, None),
+        ("P-0110", "RCC For Footings", "Casting", "M3", 250, 180, 26, "1 Carpenter  18 Helper     6 Mason      1 Steel Fixer", 0.5, ".5 Vibrator"),
+        (None, None, "Formworks", "M2", 1000, 12, 3.056, "2 Carpenter  1 Helper  .056 Operator", 0.056, ".056 M. Crane"),
+        (None, None, "Rebars", "kg", 45000, 250, 2.056, "1 Steel Fixer 1 Helper  .056 Operator", 0.056, ".056 M. Crane"),
+        (None, None, "Deshuttering", "M2", 1000, 35, 3.056, "2 Carpenter  1 Helper  .056 Operator", 0.056, ".056 M. Crane"),
+        ("SUBTOTAL",),
+        ("FINISHES",),
+        ("P-0300", "Internal Plaster", None, "M2", 9000, 25, 3, "1 Mason  2 Helper", None, None),
+        ("P-0310", "Emulsion Paint 3 coats", None, "M2", 9000, 60, 2, "1 Painter 1 Helper", None, None),
+    ]
+    for title, prefix, factor in (("TURNER", "Z0", 1.0), ("UT-Overall", "Z2", 1.1)):
+        ws = wb.create_sheet(title)
+        ws.append(["AMSC PRODUCTIVITY RATE (sample)"])
+        ws.append(head1)
+        ws.append(head2)
+        for r in rows:
+            if r == ("SUBTOTAL",):
+                ws.append([None] * 11 + [10, None, 0, 0, 0, 28.5])
+                continue
+            if len(r) == 1:
+                ws.append([None, None, r[0]])
+                continue
+            code, desc, sub, unit, qty, rate, man, crew, eqn, eqd = r
+            ws.append([None, f"{prefix}{code}" if code else None, desc, sub, unit, round(qty * factor), rate,
+                       None, man, crew] + [None] * 13 + [eqn, eqd])
+    wb.remove(wb["Sheet"])
+    wb.save(HERE / "productivity_rates_sample.xlsx")
+
+
 if __name__ == "__main__":
+    productivity_rates()
     building_boq()
     priced_old_boq()
     price_list()

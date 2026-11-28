@@ -142,6 +142,17 @@ def main():
                                                                  "project_types": ["building"], "contact_name": "م. ياسر", "phone": "0100 000 0000"}))
         ok(c.post(f"/api/suppliers/{v['id']}/evaluations", headers=H["buyer"], json={"quality": 4, "delivery": 3, "price": 4, "cooperation": 5, "comment": "مشروع سابق"}))
 
+        # ---- crew productivity library (synthetic sample) + illustrative day rates
+        with open(SAMPLES / "productivity_rates_sample.xlsx", "rb") as f:
+            ok(c.post("/api/productivity/import", headers=H["estimator"], files={"file": ("productivity_sample.xlsx", f)},
+                      data={"library": "Sample productivity norms"}))
+        day = {"CREW-CARPENTER": 900, "CREW-MASON": 850, "CREW-STEEL_FIXER": 900, "CREW-HELPER": 450, "CREW-OPERATOR": 750,
+               "CREW-DRIVER": 600, "CREW-TECHNICIAN": 800, "CREW-PAINTER": 750, "EQ-DOZER": 9000, "EQ-VIBRATOR": 300,
+               "EQ-MOBILE_CRANE": 7000}
+        for r in ok(c.get("/api/productivity/crew-rates", headers=H["estimator"])):
+            if r["code"] in day:
+                ok(c.patch(f"/api/resources/{r['id']}", headers=H["estimator"], json={"price": day[r["code"]], "source": "سعر توضيحي للتجربة — راجعه"}))
+
         # ---- 3. infrastructure tender at study stage
         i = ok(c.post("/api/tenders", headers=H["manager"], json={"name": "بنية تحتية — الحي السادس", "project_type": "infra", "owner": "شركة المدن الجديدة للتطوير",
                                                                  "submission_date": "2026-12-20", "site_visit_date": "2026-11-12", "duration_months": 18}))

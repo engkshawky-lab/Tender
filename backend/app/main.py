@@ -10,7 +10,7 @@ from . import audit  # noqa: F401  (registers the audit-log listener)
 from .config import FRONTEND_DIST
 from .db import Base, SessionLocal, engine
 from .engine.pricing import PricingError
-from .routers import admin, boq, estimates, procurement, references, tenders, vendors
+from .routers import admin, boq, estimates, procurement, productivity, references, tenders, vendors
 from .services.seed import seed_base
 
 warnings.filterwarnings("ignore", category=sa_exc.SAWarning, message=".*Decimal.*")
@@ -18,7 +18,7 @@ warnings.filterwarnings("ignore", category=sa_exc.SAWarning, message=".*Decimal.
 app = FastAPI(title="Tender Pricing Platform", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
 
-for r in (admin.router, tenders.router, boq.router, procurement.router, estimates.router, references.router, vendors.router):
+for r in (admin.router, tenders.router, boq.router, procurement.router, estimates.router, references.router, vendors.router, productivity.router):
     app.include_router(r)
 
 

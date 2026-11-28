@@ -353,6 +353,12 @@ def run_checks(db: Session, est: Estimate, res: dict | None = None) -> list[dict
     if abs(s.get("rounding_diff", 0)) > 1:
         add("info", "rounding", f"Rounding difference of {s['rounding_diff']:.2f} between spread rates and target price",
             ar=f"فرق تقريب {s['rounding_diff']:.2f} بين الأسعار الموزعة والسعر المستهدف")
+    # build-up lines without a price (e.g. a trade day rate not yet set)
+    for ln in db.scalars(select(BuildUpLine).where(BuildUpLine.estimate_id == est.id)).all():
+        if E.dec(ln.coefficient) > 0 and E.dec(ln.unit_price) == 0 and ln.boq_item_id in items:
+            ref = items[ln.boq_item_id].item_ref
+            add("warning", "zero_price_line", f"Item {ref}: line '{ln.description}' has no price", ln.boq_item_id,
+                ar=f"البند {ref}: السطر «{ln.description}» بدون سعر")
     # stale prices (rule 4)
     age = int(get_setting(db, "price_age_days") or 90)
     limit = date.today() - timedelta(days=age)

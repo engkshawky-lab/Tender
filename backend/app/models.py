@@ -151,6 +151,28 @@ class Resource(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
 
 
+class ProductivityRate(Base):
+    """Crew productivity norm: one activity (or sub-activity) with its daily output, crew and equipment.
+    Imported from productivity-rate workbooks (e.g. AMSC / Turner). Source quantities are kept so ratios
+    between sub-activities (m² formwork or kg rebar per m³ concrete) can be suggested."""
+    __tablename__ = "productivity_rates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    library: Mapped[str] = mapped_column(String(120), default="")       # source workbook / standard name
+    code: Mapped[str] = mapped_column(String(60), default="")           # activity ID in the source
+    group_key: Mapped[str] = mapped_column(String(200), index=True)     # library + activity code: groups sub-activities
+    seq: Mapped[int] = mapped_column(default=0)
+    section: Mapped[str] = mapped_column(String(120), default="")
+    activity: Mapped[str] = mapped_column(String(400))
+    sub_activity: Mapped[str] = mapped_column(String(200), default="")
+    unit: Mapped[str] = mapped_column(String(20))
+    output_per_day: Mapped[Decimal] = mapped_column(Money)               # units produced per crew-day
+    crew: Mapped[list] = mapped_column(JSON, default=list)               # [{"trade": "carpenter", "count": 2}]
+    equipment: Mapped[list] = mapped_column(JSON, default=list)          # [{"equipment": "mobile_crane", "count": 0.056}]
+    source_qty: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
+    warnings: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
 class BuildUpTemplate(Base):
     """Reusable rate analysis for a standard item (e.g. 1 m3 RC slab)."""
     __tablename__ = "buildup_templates"
@@ -430,7 +452,7 @@ class BuildUpLine(Base):
     description: Mapped[str] = mapped_column(String(300), default="")
     resource_id: Mapped[int | None] = mapped_column(ForeignKey("resources.id", ondelete="SET NULL"), nullable=True)
     unit: Mapped[str] = mapped_column(String(20), default="")
-    coefficient: Mapped[Decimal] = mapped_column(Money, default=1)  # qty of resource per BOQ unit (1/productivity for labour)
+    coefficient: Mapped[Decimal] = mapped_column(Numeric(24, 10), default=1)  # qty of resource per BOQ unit (crew-days for labour)
     unit_price: Mapped[Decimal] = mapped_column(Money, default=0)
     currency: Mapped[str] = mapped_column(String(3), default="EGP")
     waste_pct: Mapped[Decimal] = mapped_column(Money, default=0)

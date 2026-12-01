@@ -37,6 +37,17 @@ class Setting(Base):
     value: Mapped[dict | list | float | str | None] = mapped_column(JSON)
 
 
+class AIUsage(Base):
+    """One row per Claude API call — tokens and estimated cost (running-cost KPI)."""
+    __tablename__ = "ai_usage"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    purpose: Mapped[str] = mapped_column(String(40), default="")
+    model: Mapped[str] = mapped_column(String(60), default="")
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -209,6 +220,7 @@ class Tender(Base):
     gonogo: Mapped[dict] = mapped_column(JSON, default=dict)          # {scores, weighted, decision, reason, by, at}
     summary: Mapped[dict] = mapped_column(JSON, default=dict)         # approved Tender Summary fields {key:{value,source,page}}
     submission_checklist: Mapped[list] = mapped_column(JSON, default=list)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     result: Mapped[dict] = mapped_column(JSON, default=dict)          # {outcome, date, our_price, winner, winning_price, reasons, lessons}
     created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
@@ -225,6 +237,7 @@ class Task(Base):
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="open")  # open | done
+    hours: Mapped[Decimal | None] = mapped_column(Money, nullable=True)  # effort logged on the task (pricing-time KPI)
 
 
 class Document(Base):
@@ -316,6 +329,8 @@ class Package(Base):
     required_on_site_month: Mapped[int | None] = mapped_column(nullable=True)  # for lead-time checks
     selected_quotation_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     selected_apply_quotation_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # Supply & Apply split
+    sample_required: Mapped[bool] = mapped_column(Boolean, default=False)     # material samples need owner approval
+    sample_approval_days: Mapped[int | None] = mapped_column(nullable=True)  # added to supplier lead time
 
 
 class BoqSource(Base):

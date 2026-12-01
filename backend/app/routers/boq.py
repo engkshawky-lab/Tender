@@ -168,7 +168,7 @@ def item_cc_suggestions(iid: int, db: Session = Depends(get_db), _: User = Depen
 
 
 # ---------------------------------------------------------------- packages (step 8)
-PKG_FIELDS = ["name", "name_en", "trade", "execution", "scope", "required_on_site_month", "selected_quotation_id", "selected_apply_quotation_id"]
+PKG_FIELDS = ["name", "name_en", "sample_required", "sample_approval_days", "trade", "execution", "scope", "required_on_site_month", "selected_quotation_id", "selected_apply_quotation_id"]
 
 
 @router.get("/tenders/{tid}/packages")

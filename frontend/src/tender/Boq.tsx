@@ -123,7 +123,7 @@ export default function Boq() {
         <button onClick={() => run(async () => { await api.post(`/tenders/${tender.id}/packages`, { name: L("حزمة جديدة", "New package") }); reloadP(); })}>+ {L("حزمة", "Package")}</button></>}>
         {!pkgs?.length ? <Empty>{L("لا حزم بعد", "No packages yet")}</Empty> : (
           <table>
-            <thead><tr><th>{L("الحزمة", "Package")}</th><th>{L("طريقة التنفيذ", "Execution")}</th><th>{L("النطاق", "Scope")}</th><th className="n">{L("البنود", "Items")}</th><th>{L("مطلوبة بالموقع شهر", "Needed on site (month)")}</th></tr></thead>
+            <thead><tr><th>{L("الحزمة", "Package")}</th><th>{L("طريقة التنفيذ", "Execution")}</th><th>{L("النطاق", "Scope")}</th><th className="n">{L("البنود", "Items")}</th><th>{L("مطلوبة بالموقع شهر", "Needed on site (month)")}</th><th>{L("تحتاج اعتماد عينات", "Samples need approval")}</th><th>{L("مدة اعتماد العينات (يوم)", "Sample approval (days)")}</th></tr></thead>
             <tbody>{pkgs.map((p) => {
               const up = (k: string) => (v: any) => run(async () => { await api.patch(`/packages/${p.id}`, { [k]: v }); reloadP(); });
               return (
@@ -133,6 +133,8 @@ export default function Boq() {
                   <td><Select value={p.scope} disabled={dis} onChange={up("scope")} options={SCOPES.map((s) => [s, lab(s)])} /></td>
                   <td className="n">{p.items}</td>
                   <td><NumIn className="sm" value={p.required_on_site_month} onCommit={up("required_on_site_month")} disabled={dis} /></td>
+                  <td><input type="checkbox" checked={!!p.sample_required} disabled={dis} onChange={(e) => up("sample_required")(e.target.checked)} /></td>
+                  <td>{p.sample_required && <NumIn className="sm" value={p.sample_approval_days} onCommit={up("sample_approval_days")} disabled={dis} />}</td>
                 </tr>);
             })}</tbody>
           </table>

@@ -64,6 +64,10 @@ DEFAULT_SETTINGS = {
         {"ar": "التصاريح والرسوم الحكومية على نفقة المالك ما لم يُذكر خلاف ذلك.", "en": "Permits and authority fees by the owner unless stated otherwise."},
         {"ar": "مدة التوريد للبنود المستوردة تبدأ من تاريخ اعتماد العينات وصرف الدفعة المقدمة.", "en": "Lead times for imported items start from sample approval and advance payment."},
     ],
+    # readiness of cleaned / coded previous projects (commercial review: minimum count, named owner, deadline)
+    "data_readiness": {"target_projects": 10, "owner": "", "due_date": ""},
+    # Claude API prices per million tokens (USD) for the running-cost estimate — confirm current pricing
+    "ai_pricing": {"input_per_mtok_usd": 4, "output_per_mtok_usd": 20},
     "waste_defaults": {"concrete": 2.5, "rebar": 5, "blocks": 5, "tiles": 7, "paint": 5, "pipes": 3, "cables": 3, "asphalt": 3},
     "site_visit_templates": {
         "building": [

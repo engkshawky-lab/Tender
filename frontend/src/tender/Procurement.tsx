@@ -123,7 +123,7 @@ export default function Procurement() {
     refresh(); reloadEstimates();
     return r;
   }, L("تم اختيار العرض ونقل أسعاره لتحليل البنود", "Quotation selected and written to the build-up"));
-  const flagText = (f: any) => f.code === "lead_time" ? `${L("مدة التوريد", "Lead time")} ${f.days} ${L("يوم > المطلوب", "d > needed by month")} ${f.required_month}`
+  const flagText = (f: any) => f.code === "lead_time" ? `${L("مدة التوريد", "Lead time")} ${f.days} ${L("يوم", "d")}${f.sample_days ? ` (${L("منها اعتماد عينات", "incl. sample approval")} ${f.sample_days})` : ""} ${L("> المطلوب شهر", "> needed by month")} ${f.required_month}`
     : f.code === "vendor_not_approved" ? `${L("مورد غير معتمد", "Vendor not approved")} (${f.status})`
     : f.code === "validity_short" ? `${L("ينتهي قبل نهاية صلاحية عرضنا", "Expires before our bid validity")} (${f.needed})` : `${L("لا يوجد سعر صرف", "Missing FX")} ${f.currency}`;
   return (

@@ -134,6 +134,13 @@ def normalized_rate(q: Quotation, rate, vat: Decimal) -> Decimal | None:
     return r
 
 
+def effective_lead_time(q: Quotation, pk: Package) -> int:
+    """Supplier lead time plus owner sample-approval time when the package needs approved samples."""
+    if not q.lead_time_days:
+        return 0
+    return q.lead_time_days + ((pk.sample_approval_days or 0) if pk.sample_required else 0)
+
+
 def comparison(db: Session, package: Package, fx: dict, base: str) -> dict:
     items = db.scalars(select(BoqItem).where(BoqItem.package_id == package.id, BoqItem.is_section.is_(False)).order_by(BoqItem.seq)).all()
     quotes = db.scalars(select(Quotation).where(Quotation.package_id == package.id)).all()
@@ -161,9 +168,11 @@ def comparison(db: Session, package: Package, fx: dict, base: str) -> dict:
             needed = tender.submission_date + timedelta(days=tender.bid_validity_days)
             if q.valid_until < needed:
                 flags.append({"code": "validity_short", "needed": needed.isoformat()})
-        if q.lead_time_days and package.required_on_site_month:
-            if q.lead_time_days > package.required_on_site_month * 30:
-                flags.append({"code": "lead_time", "days": q.lead_time_days, "required_month": package.required_on_site_month})
+        lead = effective_lead_time(q, package)
+        if lead and package.required_on_site_month:
+            if lead > package.required_on_site_month * 30:
+                flags.append({"code": "lead_time", "days": lead, "required_month": package.required_on_site_month,
+                              "sample_days": package.sample_approval_days if package.sample_required else 0})
         if f == 0:
             flags.append({"code": "missing_fx", "currency": q.currency})
         if sup and not (sup.status == "approved" and (sup.approval_expiry is None or sup.approval_expiry >= date.today())):
@@ -398,9 +407,11 @@ def run_checks(db: Session, est: Estimate, res: dict | None = None) -> list[dict
                 add("error" if sup.status == "blacklisted" else "warning", "vendor_not_approved",
                     f"Package {pk.name}: selected vendor {sup.name} is {sup.status} in the approved vendor list",
                     ar=f"حزمة {pk.name}: المورد المختار {sup.name} حالته في سجل الموردين: {VENDOR_STATUS_AR.get(sup.status, sup.status)}")
-            if q.lead_time_days and pk.required_on_site_month and q.lead_time_days > pk.required_on_site_month * 30:
-                add("warning", "lead_time", f"Package {pk.name}: lead time {q.lead_time_days} days exceeds required date",
-                    ar=f"حزمة {pk.name}: مدة التوريد {q.lead_time_days} يوم تتجاوز الموعد المطلوب")
+            lead = effective_lead_time(q, pk)
+            if lead and pk.required_on_site_month and lead > pk.required_on_site_month * 30:
+                sample = " (incl. sample approval)" if pk.sample_required and pk.sample_approval_days else ""
+                add("warning", "lead_time", f"Package {pk.name}: lead time {lead} days{sample} exceeds required date",
+                    ar=f"حزمة {pk.name}: مدة التوريد {lead} يوم{' شاملة اعتماد العينات' if sample else ''} تتجاوز الموعد المطلوب")
     # site overheads vs template
     tpl = (get_setting(db, "indirect_templates") or {}).get(tender.project_type, [])
     keys = {x.template_key for x in db.scalars(select(IndirectItem).where(IndirectItem.estimate_id == est.id)).all()}

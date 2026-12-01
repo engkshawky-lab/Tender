@@ -42,6 +42,8 @@ function CompanySettings() {
             {Object.keys(s.fx_rates).filter((k) => k !== "as_of").map((c) => <Field key={c} label={`1 ${c} =`}><NumIn value={s.fx_rates[c]} disabled={dis} onCommit={(v) => put("fx_rates", { ...s.fx_rates, [c]: v, as_of: new Date().toISOString().slice(0, 10) })} /></Field>)}
             <Field label={L("تنبيه السعر الأقدم من (يوم)", "Flag prices older than (days)")}><NumIn value={s.price_age_days} disabled={dis} onCommit={(v) => put("price_age_days", v)} /></Field>
             <Field label={L("تنبيه الانحراف عن الأسعار السابقة %", "Flag deviation from history %")}><NumIn value={s.outlier_pct} disabled={dis} onCommit={(v) => put("outlier_pct", v)} /></Field>
+            <Field label={L("سعر الـ AI: دولار لكل مليون token مدخل", "AI price: USD per million input tokens")}><NumIn value={s.ai_pricing.input_per_mtok_usd} disabled={dis} onCommit={(v) => put("ai_pricing", { ...s.ai_pricing, input_per_mtok_usd: v })} /></Field>
+            <Field label={L("سعر الـ AI: دولار لكل مليون token مخرج", "AI price: USD per million output tokens")}><NumIn value={s.ai_pricing.output_per_mtok_usd} disabled={dis} onCommit={(v) => put("ai_pricing", { ...s.ai_pricing, output_per_mtok_usd: v })} /></Field>
           </div>
           <p className="muted small">{L("آخر تحديث", "Updated")}: {s.fx_rates.as_of}</p>
         </Card>

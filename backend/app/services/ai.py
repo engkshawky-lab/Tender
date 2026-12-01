@@ -105,7 +105,19 @@ def _client():
     return anthropic.Anthropic()
 
 
-def _call_json(system: str, content: list, schema: dict, effort: str = "high") -> dict:
+def record_usage(purpose: str, model: str, input_tokens: int, output_tokens: int):
+    """Persist token usage for the running-cost KPI (own session: callers may still be mid-transaction)."""
+    from ..db import SessionLocal
+    from ..models import AIUsage
+    try:
+        with SessionLocal() as db:
+            db.add(AIUsage(purpose=purpose, model=model, input_tokens=input_tokens, output_tokens=output_tokens))
+            db.commit()
+    except Exception:  # noqa: BLE001 — usage logging must never break the AI call
+        pass
+
+
+def _call_json(system: str, content: list, schema: dict, effort: str = "high", purpose: str = "") -> dict:
     import anthropic
     try:
         with _client().beta.messages.stream(
@@ -127,6 +139,10 @@ def _call_json(system: str, content: list, schema: dict, effort: str = "high") -
         raise AIError(f"AI request failed ({e.status_code}): {e.message}") from e
     except anthropic.APIConnectionError as e:
         raise AIError("Cannot reach the AI service") from e
+    u = getattr(msg, "usage", None)
+    if u is not None:
+        record_usage(purpose, getattr(msg, "model", AI_MODEL), (u.input_tokens or 0) + (getattr(u, "cache_read_input_tokens", 0) or 0)
+                     + (getattr(u, "cache_creation_input_tokens", 0) or 0), u.output_tokens or 0)
     if msg.stop_reason == "refusal":
         raise AIError("The AI declined this request")
     if msg.stop_reason == "max_tokens":
@@ -160,7 +176,7 @@ def analyze_tender(pages: list[dict], scanned: list[dict] | None = None) -> dict
     if ai_available():
         content = _doc_content(pages, scanned)
         content.append({"type": "text", "text": "Extract the tender summary, risks and clarification questions."})
-        out = _call_json(ANALYSIS_SYSTEM, content, ANALYSIS_SCHEMA)
+        out = _call_json(ANALYSIS_SYSTEM, content, ANALYSIS_SCHEMA, purpose="tender_analysis")
         out["engine"] = AI_MODEL
         return out
     out = offline_analyze(pages)
@@ -292,7 +308,7 @@ def chat(question: str, pages: list[dict]) -> dict:
         content = _doc_content(chosen, [])
         content.append({"type": "text", "text": f"Question: {question}\nAnswer in the language of the question, only from these pages, citing file and page."})
         out = _call_json("You answer questions about tender documents for a pricing team. Only use the provided pages; if the answer is not there, say so.",
-                         content, CHAT_SCHEMA, effort="medium")
+                         content, CHAT_SCHEMA, effort="medium", purpose="chat")
         out["engine"] = AI_MODEL
         return out
     srcs = []
@@ -340,7 +356,7 @@ def extract_quotation(filename: str, data: bytes, pages: list[str], items: list[
                                             "validity, lead time, payment terms, and whether VAT and transport are included. "
                                             "scope: supply, apply (installation only) or supply_apply."})
     out = _call_json("You transcribe supplier and subcontractor quotations into a comparison table. Never compute or adjust prices.",
-                     content, QUOTE_SCHEMA)
+                     content, QUOTE_SCHEMA, purpose="quotation")
     out["engine"] = AI_MODEL
     return out
 

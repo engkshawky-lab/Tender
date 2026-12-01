@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useI18n, useLabel } from "../i18n";
-import { Badge, Card, Empty, Field, FileButton, Select, useAction, useCan, useFmt, useLoad } from "../ui";
+import { Badge, Card, Empty, Field, FileButton, Select, Stat, useAction, useCan, useFmt, useLoad } from "../ui";
 
 export default function References() {
   const { L } = useI18n();
@@ -10,19 +10,39 @@ export default function References() {
   const can = useCan();
   const { run, busy } = useAction();
   const [refs, reload] = useLoad<any[]>("/references");
+  const [ready, reloadReady] = useLoad<any>("/references/readiness");
+  const [rf, setRf] = useState<any>(null);
   const [f, setF] = useState<any>({ project_type: "building", outcome: "historical", rate_basis: "final" });
   const [q, setQ] = useState("");
   const [unit, setUnit] = useState("");
   const [hits, setHits] = useState<any[] | null>(null);
   const upload = (file: File) => run(async () => {
     const r = await api.upload("/references/import", file, f);
-    reload();
+    reload(); reloadReady();
     return r;
   }, L("تم استيراد الملف كمرجع تسعير", "File imported as a pricing reference"));
   return (
     <div className="stack">
       <div className="page-h"><div><h1>{L("المرجعية السعرية — ملفات تسعير سابقة", "Pricing references — previous priced files")}</h1>
         <div className="sub">{L("المقايسات المسعرة من مناقصات سابقة (فزنا أو خسرنا) تُستخدم كمرجع: اقتراح أسعار، كشف الأسعار الشاذة، ومقارنة التسعير الحالي بها بندًا ببند.", "Priced BOQs from past tenders (won or lost) are used to suggest rates, flag outliers and compare the current estimate item by item.")}</div></div></div>
+      {ready && (
+        <Card title={L("جاهزية بيانات المشاريع السابقة (شرط اقتراحات الـ AI)", "Previous-project data readiness (needed for AI suggestions)")} actions={can("settings.manage") && !rf &&
+          <button className="sm" onClick={() => setRf({ target_projects: ready.target, owner: ready.owner, due_date: ready.due_date || "" })}>{L("تعديل الهدف", "Edit target")}</button>}>
+          <div className="grid4">
+            <Stat label={L("مشاريع منظفة ومكودة", "Cleaned & coded projects")} value={`${ready.ready} / ${ready.target || "—"}`} tone="hl" />
+            <Stat label={L("المسؤول", "Owner")} value={ready.owner || "—"} />
+            <Stat label={L("الموعد", "Deadline")} value={ready.due_date ? fmt.d(ready.due_date) : "—"} sub={ready.days_left != null ? `${ready.days_left} ${L("يوم متبقي", "days left")}` : ""} />
+          </div>
+          {ready.pct != null && <div className="bar" style={{ marginTop: 10 }}><i style={{ width: `${ready.pct}%` }} /></div>}
+          <p className="muted small">{L("يُحسب المشروع جاهزًا إذا كان له نسخة معتمدة أو ملف مستورد به 5 بنود مسعرة على الأقل.", "A project counts as ready when it has an approved version or an imported file with at least 5 priced items.")}</p>
+          {rf && <div className="row gap wrap">
+            <Field label={L("العدد المستهدف", "Target count")}><input type="number" value={rf.target_projects} onChange={(e) => setRf({ ...rf, target_projects: Number(e.target.value) })} /></Field>
+            <Field label={L("المسؤول بالاسم", "Named owner")}><input value={rf.owner} onChange={(e) => setRf({ ...rf, owner: e.target.value })} /></Field>
+            <Field label={L("موعد الانتهاء", "Deadline")}><input type="date" value={rf.due_date} onChange={(e) => setRf({ ...rf, due_date: e.target.value })} /></Field>
+            <button className="primary" style={{ alignSelf: "flex-end" }} onClick={() => run(async () => { await api.put("/settings/data_readiness", rf); setRf(null); reloadReady(); }, L("تم الحفظ", "Saved"))}>{L("حفظ", "Save")}</button>
+          </div>}
+        </Card>
+      )}
       {can("library.manage") && (
         <Card title={L("استيراد ملف مسعر قديم (Excel)", "Import an old priced file (Excel)")}>
           <div className="form">

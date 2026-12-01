@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useI18n } from "../i18n";
-import { Badge, Card, Empty, Field, Select, TextIn, useAction, useCan, useFmt, useLoad } from "../ui";
+import { Badge, Card, Empty, Field, NumIn, Select, TextIn, useAction, useCan, useFmt, useLoad } from "../ui";
 import { useTender } from "./TenderPage";
 
 function Intake() {
@@ -108,6 +108,7 @@ function Tasks() {
             <td><input type="checkbox" checked={t.status === "done"} onChange={(e) => run(async () => { await api.patch(`/tasks/${t.id}`, { status: e.target.checked ? "done" : "open" }); reload(); })} /></td>
             <td style={{ textDecoration: t.status === "done" ? "line-through" : "" }}>{t.title}</td>
             <td className="muted">{t.step ? `${L("خطوة", "step")} ${t.step}` : ""}</td><td>{names[t.assignee_id] || "—"}</td><td className="n">{fmt.d(t.due_date)}</td>
+            <td className="n"><NumIn className="sm" value={t.hours} placeholder={L("ساعات", "hours")} onCommit={(v) => run(async () => { await api.patch(`/tasks/${t.id}`, { hours: v }); reload(); })} /></td>
           </tr>))}</tbody></table>
       )}
       {can("tender.manage") && (

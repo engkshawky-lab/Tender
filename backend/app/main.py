@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import exc as sa_exc
 
-from . import audit  # noqa: F401  (registers the audit-log listener)
+from . import audit, schema_sync  # noqa: F401  (audit registers the audit-log listener)
 from .config import FRONTEND_DIST
 from .db import Base, SessionLocal, engine
 from .engine.pricing import PricingError
@@ -30,6 +30,7 @@ def _pricing_error(_req: Request, exc: PricingError):
 @app.on_event("startup")
 def _startup():
     Base.metadata.create_all(engine)
+    schema_sync.sync(engine)  # add columns introduced by newer versions to an existing database
     with SessionLocal() as db:
         seed_base(db)
 

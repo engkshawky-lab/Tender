@@ -87,6 +87,32 @@ def update_tender(tid: int, data: dict = Body(...), db: Session = Depends(get_db
     return tender_out(db, t, u)
 
 
+TASK_FIELDS = ["title", "step", "assignee_id", "due_date", "status", "hours"]
+
+
+def kpi_extra(db: Session, tenders: list) -> dict:
+    """Commercial-review KPIs: pricing effort per tender, AI running cost, previous-project data readiness."""
+    from ..models import AIUsage
+    from .references import readiness
+    hours, days = [], []
+    for t in tenders:
+        if t.submitted_at or t.status in ("submitted", "won", "lost"):
+            h = db.scalar(select(func.sum(Task.hours)).where(Task.tender_id == t.id))
+            if h:
+                hours.append(float(h))
+            if t.submitted_at:
+                days.append((t.submitted_at - t.created_at).days)
+    month_start = date.today().replace(day=1)
+    usage = db.execute(select(func.count(AIUsage.id), func.sum(AIUsage.input_tokens), func.sum(AIUsage.output_tokens))
+                       .where(AIUsage.at >= month_start)).one()
+    price = get_setting(db, "ai_pricing") or {}
+    cost = ((usage[1] or 0) * float(price.get("input_per_mtok_usd", 0)) + (usage[2] or 0) * float(price.get("output_per_mtok_usd", 0))) / 1e6
+    return {"avg_pricing_hours": sum(hours) / len(hours) if hours else None, "pricing_hours_tenders": len(hours),
+            "avg_days_to_submit": sum(days) / len(days) if days else None,
+            "ai_month": {"calls": usage[0] or 0, "input_tokens": usage[1] or 0, "output_tokens": usage[2] or 0, "cost_usd": cost},
+            "data_readiness": readiness(db)}
+
+
 @router.get("/dashboard")
 def dashboard(db: Session = Depends(get_db), u: User = Depends(get_current_user)):
     tenders = db.scalars(select(Tender)).all()
@@ -116,6 +142,7 @@ def dashboard(db: Session = Depends(get_db), u: User = Depends(get_current_user)
         "win_rate": (won / (won + lost) * 100) if (won + lost) else None, "won": won, "lost": lost,
         "ai_acceptance_rate": (accepted / decided * 100) if decided else None, "ai_decided": decided,
         "ai_engine": ai.engine_name(),
+        **kpi_extra(db, tenders),
         "my_tasks": [{**row(x), "tender_code": db.get(Tender, x.tender_id).code} for x in my_tasks],
     }
 
@@ -171,7 +198,7 @@ def tasks(tid: int, db: Session = Depends(get_db), _: User = Depends(get_current
 
 @router.post("/tenders/{tid}/tasks")
 def create_task(tid: int, data: dict = Body(...), db: Session = Depends(get_db), _: User = Depends(require("tender.manage"))):
-    x = apply(Task(tender_id=tid), data, ["title", "step", "assignee_id", "due_date", "status"])
+    x = apply(Task(tender_id=tid), data, TASK_FIELDS)
     db.add(x)
     db.commit()
     return row(x)
@@ -179,7 +206,7 @@ def create_task(tid: int, data: dict = Body(...), db: Session = Depends(get_db),
 
 @router.patch("/tasks/{xid}")
 def update_task(xid: int, data: dict = Body(...), db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    x = apply(get_or_404(db, Task, xid), data, ["title", "step", "assignee_id", "due_date", "status"])
+    x = apply(get_or_404(db, Task, xid), data, TASK_FIELDS)
     db.commit()
     return row(x)
 
@@ -494,6 +521,7 @@ def submission(tid: int, data: dict = Body(...), db: Session = Depends(get_db), 
         if not db.scalar(select(Estimate.id).where(Estimate.tender_id == tid, Estimate.status == "approved")):
             raise HTTPException(409, "No approved estimate version")
         t.status = "submitted"
+        t.submitted_at = datetime.utcnow()
     db.commit()
     return row(t)
 

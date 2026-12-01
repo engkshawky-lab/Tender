@@ -61,6 +61,13 @@ export default function Dashboard() {
           <Stat label={L("نسبة الفوز", "Win rate")} value={d.win_rate == null ? "—" : fmt.p(d.win_rate, 0)} sub={`${d.won} ${L("فوز", "won")} · ${d.lost} ${L("خسارة", "lost")}`} />
           <Stat label={L("قبول اقتراحات الـ AI", "AI suggestion acceptance")} value={d.ai_acceptance_rate == null ? "—" : fmt.p(d.ai_acceptance_rate, 0)} sub={`${d.ai_decided} ${L("قرار", "decisions")} · ${d.ai_engine}`} />
           <Stat label={L("مواعيد خلال 3 أسابيع", "Deadlines in 3 weeks")} value={d.alerts.length} tone={d.alerts.some((a: any) => a.days <= 3) ? "hl" : ""} />
+          <Stat label={L("متوسط ساعات التسعير للمناقصة", "Avg pricing hours per tender")} value={d.avg_pricing_hours == null ? "—" : fmt.n(d.avg_pricing_hours, 1)}
+            sub={d.avg_days_to_submit == null ? L("سجّل الساعات في المهام", "log hours on tasks") : `${fmt.n(d.avg_days_to_submit, 0)} ${L("يوم من الاستلام للتقديم", "days intake → submission")}`} />
+          <Stat label={L("تكلفة الـ AI هذا الشهر", "AI cost this month")} value={`$${fmt.n(d.ai_month.cost_usd, 2)}`}
+            sub={`${d.ai_month.calls} ${L("طلب", "calls")} · ${fmt.m((d.ai_month.input_tokens + d.ai_month.output_tokens) / 1000)}k tokens`} />
+          <Stat label={L("جاهزية المشاريع السابقة", "Previous-project data readiness")} value={`${d.data_readiness.ready} / ${d.data_readiness.target || "—"}`}
+            sub={<>{d.data_readiness.owner ? `${d.data_readiness.owner} · ` : ""}{d.data_readiness.due_date ? `${L("حتى", "due")} ${fmt.d(d.data_readiness.due_date)}` : L("حدد المسؤول والموعد", "set owner & deadline")}
+              {d.data_readiness.pct != null && <div className="bar" style={{ marginTop: 4 }}><i style={{ width: `${d.data_readiness.pct}%` }} /></div>}</>} />
         </div>
       )}
       <div className="grid2">

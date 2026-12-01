@@ -14,7 +14,7 @@ from ..auth import can, get_current_user, require
 from ..db import get_db
 from ..engine.pricing import to_jsonable
 from ..models import (AISuggestion, BoqItem, BoqSource, BuildUpLine, BuildUpTemplate, Estimate, Resource, Tender, User)
-from ..services.estimating import history_rates, result_for, similar_history, suggest_cost_codes
+from ..services.estimating import get_setting, history_rates, result_for, similar_history, suggest_cost_codes
 from ..services.excel_boq import _match, parse_boq
 from ..services.textnorm import normalize, to_number
 from .boq import detect_provisional, detect_scope
@@ -108,6 +108,25 @@ def references(db: Session = Depends(get_db), u: User = Depends(get_current_user
             d["total"] = est.result["summary"].get("submitted_total")
         out.append(d)
     return out
+
+
+def readiness(db: Session) -> dict:
+    cfg = get_setting(db, "data_readiness") or {}
+    ready = 0
+    for t in db.scalars(select(Tender).where(Tender.status.in_(REF_STATUSES))).all():
+        est = db.scalars(select(Estimate).where(Estimate.tender_id == t.id, Estimate.status == "approved")).first()
+        if est and est.result and sum(1 for r in est.result.get("items", []) if r.get("final_rate") or r.get("direct_rate")) >= 5:
+            ready += 1
+    target = int(cfg.get("target_projects") or 0)
+    due = cfg.get("due_date") or None
+    return {"ready": ready, "target": target, "owner": cfg.get("owner", ""), "due_date": due,
+            "days_left": (date.fromisoformat(due) - date.today()).days if due else None,
+            "pct": min(100.0, ready / target * 100) if target else None}
+
+
+@router.get("/references/readiness")
+def readiness_endpoint(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    return readiness(db)
 
 
 @router.get("/references/search")

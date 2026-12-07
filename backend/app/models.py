@@ -181,6 +181,11 @@ class ProductivityRate(Base):
     equipment: Mapped[list] = mapped_column(JSON, default=list)          # [{"equipment": "mobile_crane", "count": 0.056}]
     source_qty: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
     warnings: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="preliminary")  # preliminary | approved (by the pricing team)
+    edited: Mapped[bool] = mapped_column(Boolean, default=False)            # changed by the pricing team → kept on re-import
+    approved_by: Mapped[str] = mapped_column(String(200), default="")
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 

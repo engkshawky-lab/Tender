@@ -94,12 +94,17 @@ Tests (all 20 steps through the API, permissions, the pricing engine, price refe
 - Technical and financial quote evaluation.
 - The research on 10 leading platforms led to adding index normalisation, colour flags against the references, price-adjustment clause modelling, and a clarifications library with an offer letter.
 
+## Going live
+
+Follow **[docs/DEPLOY_RAILWAY.md](docs/DEPLOY_RAILWAY.md)** (in Arabic). It covers making the repository private under a company GitHub organisation, setting up Railway with PostgreSQL and a persistent volume, daily backups and the tested restore, and turning on the AI. **Settings → Operations & backups** shows a go-live checklist, and the dashboard shows a red banner until every required condition is met.
+
 ## Before go-live
 - **Taxes.** The default VAT is 14% added on top, in line with the 2025 change that moved construction from the 5% schedule tax to 14% VAT. Confirm the rate and the input-VAT treatment with your tax adviser and set them in Settings.
 - **Cost index.** The demo index values are illustrative only. Replace them with the CAPMAS bulletin or another index you rely on.
 - **Starting prices.** The resource library, overhead templates and default ratios are starting values. Review them with the pricing team.
 - **AI data use.** Confirm in writing that the AI provider does not train on company data (spec rule 8).
 - **Build-up coefficient precision.** Build-up line coefficients are now stored to 10 decimal places, because crew-day coefficients can be very small. A database created by an earlier version needs this column migrated, or should be recreated.
+- **Productivity norms.** Imported norms (for example AMSC / Turner, which is based on data from outside Egypt) start as *preliminary*. The pricing team edits them to local productivity and approves them; edited and approved norms are kept when the file is re-imported. Record the data origin and confirm the right to use each library on the productivity page.
 - **Database migrations.** Data-model changes after go-live need a migration tool (Alembic). The current setup creates the tables automatically.
 
 ## Next releases (per the spec and the research)

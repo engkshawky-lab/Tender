@@ -48,8 +48,9 @@ def test_parse_sample_workbook():
 def test_import_rates_and_crew_build_up(c, H):
     with open(SAMPLES / "productivity_rates_sample.xlsx", "rb") as f:
         r = ok(c.post("/api/productivity/import", headers=H, files={"file": ("rates.xlsx", f)}, data={"library": "AMSC sample"}))
-    assert r["records"] == 9 and len(r["warnings"]) == 1 and r["new_trade_resources"] >= 8
+    assert r["records"] == 9 and len(r["warnings"]) == 1
     rates = {x["code"]: x for x in ok(c.get("/api/productivity/crew-rates", headers=H))}
+    assert len(rates) >= 8                     # every trade / equipment in the file has a day-rate resource
     assert rates["CREW-HELPER"]["price"] == 0 and rates["CREW-HELPER"]["unit"] == "day"
     day = {"CREW-CARPENTER": 900, "CREW-HELPER": 450, "CREW-MASON": 800, "CREW-STEEL_FIXER": 850, "CREW-OPERATOR": 700,
            "EQ-VIBRATOR": 300, "EQ-MOBILE_CRANE": 6000}

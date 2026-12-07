@@ -10,7 +10,7 @@ from . import audit, schema_sync  # noqa: F401  (audit registers the audit-log l
 from .config import FRONTEND_DIST
 from .db import Base, SessionLocal, engine
 from .engine.pricing import PricingError
-from .routers import admin, boq, estimates, procurement, productivity, references, tenders, vendors
+from .routers import admin, boq, estimates, ops, procurement, productivity, references, tenders, vendors
 from .services.seed import seed_base
 
 warnings.filterwarnings("ignore", category=sa_exc.SAWarning, message=".*Decimal.*")
@@ -18,7 +18,7 @@ warnings.filterwarnings("ignore", category=sa_exc.SAWarning, message=".*Decimal.
 app = FastAPI(title="Tender Pricing Platform", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
 
-for r in (admin.router, tenders.router, boq.router, procurement.router, estimates.router, references.router, vendors.router, productivity.router):
+for r in (admin.router, tenders.router, boq.router, procurement.router, estimates.router, references.router, vendors.router, productivity.router, ops.router):
     app.include_router(r)
 
 
@@ -31,6 +31,8 @@ def _pricing_error(_req: Request, exc: PricingError):
 def _startup():
     Base.metadata.create_all(engine)
     schema_sync.sync(engine)  # add columns introduced by newer versions to an existing database
+    from .services.backup import start_scheduler
+    start_scheduler(engine)   # daily backup into TP_BACKUP_DIR (TP_BACKUP_HOURS=0 disables)
     with SessionLocal() as db:
         seed_base(db)
 

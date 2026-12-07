@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useI18n, useLabel } from "../i18n";
+import { ReadinessBanner } from "./Operations";
 import { Badge, Card, Empty, Field, Modal, Select, Stat, useAction, useCan, useFmt, useLoad } from "../ui";
 
 function NewTender({ onClose }: { onClose: () => void }) {
@@ -55,6 +56,7 @@ export default function Dashboard() {
         <div><h1>{L("لوحة متابعة العطاءات", "Tenders dashboard")}</h1><div className="sub">{L("كل مناقصة من الاستلام حتى تحليل النتيجة — 5 مراحل، 20 خطوة", "Each tender from invitation to result — 5 stages, 20 steps")}</div></div>
         {can("tender.manage") && <button className="primary" onClick={() => setShow(true)}>+ {L("مناقصة جديدة", "New tender")}</button>}
       </div>
+      <ReadinessBanner />
       {d && (
         <div className="grid4">
           <Stat label={L("مناقصات جارية", "Active tenders")} value={d.active} tone="hl" />

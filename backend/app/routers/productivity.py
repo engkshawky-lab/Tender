@@ -1,6 +1,6 @@
 """Crew productivity library (معدلات الإنتاجية والأطقم): import, browse, trade / equipment day rates,
 and crew-based rate build-up for BOQ items."""
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
@@ -12,7 +12,7 @@ from ..db import get_db
 from ..models import BoqItem, BuildUpLine, Estimate, ProductivityRate, Resource, User
 from ..services import productivity as P
 from ..services.estimating import unit_key
-from ..services.textnorm import TfIdfIndex, expand_bilingual
+from ..services.textnorm import TfIdfIndex, expand_bilingual, normalize
 from .common import editable_estimate, get_or_404, row
 
 router = APIRouter(prefix="/api")
@@ -70,7 +70,7 @@ def rec_out(rec: ProductivityRate, res: dict) -> dict:
 
 
 @router.post("/productivity/import")
-async def import_rates(file: UploadFile = File(...), library: str = Form(""), replace: bool = Form(True),
+async def import_rates(file: UploadFile = File(...), library: str = Form(""), replace: bool = Form(True), region: str = Form(""),
                        db: Session = Depends(get_db), _: User = Depends(require("library.manage"))):
     name = (file.filename or "").lower()
     if not name.endswith((".xls", ".xlsx", ".xlsm")):
@@ -82,21 +82,109 @@ async def import_rates(file: UploadFile = File(...), library: str = Form(""), re
         raise HTTPException(422, str(e))
     if not parsed["records"]:
         raise HTTPException(422, "; ".join(parsed["warnings"]) or "No productivity rows found")
+    kept = 0
     if replace:
-        db.execute(delete(ProductivityRate).where(ProductivityRate.library == lib))
+        # norms the pricing team edited or approved are kept; everything else is replaced by the new file
+        keep = db.scalars(select(ProductivityRate).where(ProductivityRate.library == lib,
+                                                         (ProductivityRate.edited.is_(True)) | (ProductivityRate.status == "approved"))).all()
+        keep_keys = {(normalize(k.activity), normalize(k.sub_activity), normalize(k.unit)) for k in keep}
+        kept = len(keep)
+        db.execute(delete(ProductivityRate).where(ProductivityRate.library == lib, ProductivityRate.edited.is_(False),
+                                                  ProductivityRate.status != "approved"))
+    else:
+        keep_keys = set()
     for rec in parsed["records"]:
-        db.add(ProductivityRate(**rec))
+        if (normalize(rec["activity"]), normalize(rec["sub_activity"]), normalize(rec["unit"])) in keep_keys:
+            continue
+        db.add(ProductivityRate(**rec, status="preliminary"))
+    if region.strip():
+        _set_library_meta(db, lib, {"region": region.strip()})
     created = ensure_resources(db, parsed["records"])
     db.commit()
     return {"library": lib, "records": len(parsed["records"]), "sheets": parsed["sheets"], "warnings": parsed["warnings"],
-            "new_trade_resources": created}
+            "new_trade_resources": created, "kept_team_edits": kept}
+
+
+def _set_library_meta(db: Session, lib: str, values: dict):
+    from ..models import Setting
+    s = db.get(Setting, "productivity_libraries") or Setting(key="productivity_libraries", value={})
+    meta = dict(s.value or {})
+    meta[lib] = {**meta.get(lib, {}), **values}
+    s.value = meta
+    db.add(s)
+
+
+@router.put("/productivity/libraries/{lib}")
+def library_meta(lib: str, data: dict = Body(...), db: Session = Depends(get_db), u: User = Depends(require("library.manage"))):
+    """Record where the norms come from (region) and who confirmed the company may use the file."""
+    vals = {}
+    if "region" in data:
+        vals["region"] = str(data["region"])[:120]
+    if data.get("confirm_usage_rights"):
+        if not (data.get("note") or "").strip():
+            raise HTTPException(422, "Add a note: on what basis the file may be used")
+        vals.update(usage_rights_confirmed_by=u.full_name or u.username, usage_rights_confirmed_at=datetime.utcnow().isoformat(),
+                    usage_rights_note=data["note"].strip()[:500])
+    if data.get("revoke_usage_rights"):
+        vals.update(usage_rights_confirmed_by="", usage_rights_confirmed_at="", usage_rights_note="")
+    _set_library_meta(db, lib, vals)
+    db.commit()
+    return libraries(db, u)
+
+
+NORM_FIELDS = ("output_per_day", "crew", "equipment", "notes")
+
+
+@router.patch("/productivity/{rid}")
+def edit_norm(rid: int, data: dict = Body(...), db: Session = Depends(get_db), u: User = Depends(require("library.manage"))):
+    """The pricing team adjusts a norm to local productivity (output, crew, equipment) or approves it.
+    Every change is in the audit log; edited norms survive a re-import of the source file."""
+    rec = get_or_404(db, ProductivityRate, rid)
+    changed = False
+    if "output_per_day" in data:
+        v = float(data["output_per_day"] or 0)
+        if v <= 0:
+            raise HTTPException(422, "Output per day must be greater than zero")
+        rec.output_per_day = v
+        changed = True
+    for key, field in (("crew", "trade"), ("equipment", "equipment")):
+        if key in data:
+            items = []
+            for it in data[key] or []:
+                c = float(it.get("count") or 0)
+                if c < 0:
+                    raise HTTPException(422, "Counts cannot be negative")
+                if c > 0 and it.get(field):
+                    items.append({field: str(it[field]), "count": c})
+            setattr(rec, key, items)
+            changed = True
+    if "notes" in data:
+        rec.notes = str(data["notes"] or "")[:1000]
+    if changed:
+        rec.edited = True
+        if rec.status == "approved" and not data.get("status"):
+            rec.status = "preliminary"   # a changed norm needs approving again
+            rec.approved_by, rec.approved_at = "", None
+    if data.get("status") in ("approved", "preliminary"):
+        rec.status = data["status"]
+        rec.approved_by = (u.full_name or u.username) if rec.status == "approved" else ""
+        rec.approved_at = datetime.utcnow() if rec.status == "approved" else None
+    if changed:
+        ensure_resources(db, [{"crew": rec.crew, "equipment": rec.equipment}])
+    db.commit()
+    return rec_out(rec, crew_resources(db))
 
 
 @router.get("/productivity/libraries")
 def libraries(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    from ..services.estimating import get_setting
+    meta = get_setting(db, "productivity_libraries") or {}
     rows = db.execute(select(ProductivityRate.library, func.count(ProductivityRate.id), func.max(ProductivityRate.created_at))
                       .group_by(ProductivityRate.library)).all()
-    return [{"library": l, "records": n, "imported_at": d.isoformat() if d else None} for l, n, d in rows]
+    approved = dict(db.execute(select(ProductivityRate.library, func.count(ProductivityRate.id))
+                               .where(ProductivityRate.status == "approved").group_by(ProductivityRate.library)).all())
+    return [{"library": l, "records": n, "approved": approved.get(l, 0), "imported_at": d.isoformat() if d else None,
+             **(meta.get(l) or {})} for l, n, d in rows]
 
 
 @router.get("/productivity")

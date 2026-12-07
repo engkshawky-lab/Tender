@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { PERMISSION_LABELS, useI18n, useLabel } from "../i18n";
+import Operations from "./Operations";
 import { Card, Field, Modal, NumIn, Tabs, useAction, useAuth, useCan, useLoad } from "../ui";
 
 const PARAM_LABELS: Record<string, [string, string]> = {
@@ -149,12 +150,13 @@ function Password() {
 export default function SettingsPage() {
   const { L } = useI18n();
   const { me } = useAuth();
-  const [tab, setTab] = useState("company");
+  const [tab, setTab] = useState(() => (window.location.hash === "#operations" ? "operations" : "company"));
   useEffect(() => {}, [me]);
   return (
     <div>
       <div className="page-h"><h1>{L("الإعدادات والمستخدمون", "Settings & users")}</h1><div className="sub">{L("النسب والمعايير هنا وليست في الكود", "Ratios and criteria live here, not in code")}</div></div>
-      <Tabs tabs={[{ key: "company", label: L("إعدادات الشركة", "Company settings") }, { key: "users", label: L("المستخدمون والصلاحيات", "Users & permissions") }, { key: "me", label: L("حسابي", "My account") }]} active={tab} onChange={setTab} />
+      <Tabs tabs={[{ key: "company", label: L("إعدادات الشركة", "Company settings") }, { key: "users", label: L("المستخدمون والصلاحيات", "Users & permissions") }, { key: "operations", label: L("التشغيل والنسخ الاحتياطي", "Operations & backups") }, { key: "me", label: L("حسابي", "My account") }]} active={tab} onChange={setTab} />
+      {tab === "operations" && <Operations />}
       {tab === "company" && <CompanySettings />}
       {tab === "users" && <Users />}
       {tab === "me" && <Password />}

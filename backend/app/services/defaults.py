@@ -68,6 +68,10 @@ DEFAULT_SETTINGS = {
     "data_readiness": {"target_projects": 10, "owner": "", "due_date": ""},
     # Claude API prices per million tokens (USD) for the running-cost estimate — confirm current pricing
     "ai_pricing": {"input_per_mtok_usd": 4, "output_per_mtok_usd": 20},
+    # go-live confirmations that the platform cannot check by itself: {key: {by, at, note}}
+    "go_live": {},
+    # productivity libraries: {library: {region, usage_rights_confirmed_by, usage_rights_confirmed_at, note}}
+    "productivity_libraries": {},
     "waste_defaults": {"concrete": 2.5, "rebar": 5, "blocks": 5, "tiles": 7, "paint": 5, "pipes": 3, "cables": 3, "asphalt": 3},
     "site_visit_templates": {
         "building": [
